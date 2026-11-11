@@ -80,7 +80,7 @@ export function rowState(days: number, levels: UrgencyLevel[]): RowStateResult {
 }
 
 export function formatDays(days: number): string {
-  if (days < 0) return `已过期 ${-days} 天`;
+  // 过期显示负号（-N 天）而非「已过期 N 天」，避免窄列换行
   if (days === 0) return "今天";
   if (days === 1) return "明天";
   return `${days} 天`;

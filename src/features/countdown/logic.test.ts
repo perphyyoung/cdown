@@ -94,9 +94,9 @@ describe("roundColumnWidths", () => {
 });
 
 describe("formatDays", () => {
-  it("过期显示已过天数", () => {
-    expect(formatDays(-1)).toBe("已过期 1 天");
-    expect(formatDays(-30)).toBe("已过期 30 天");
+  it("过期显示负号天数", () => {
+    expect(formatDays(-1)).toBe("-1 天");
+    expect(formatDays(-30)).toBe("-30 天");
   });
 
   it("今天/明天特称，其余显示天数", () => {
