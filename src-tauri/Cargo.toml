@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "app_lib"
+name = "cdown_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
