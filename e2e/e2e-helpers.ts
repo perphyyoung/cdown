@@ -350,7 +350,7 @@ export function readPersistedColumnWidths(dataDir: string): Record<string, numbe
   const file = path.join(dataDir, "cdown.json");
   if (!fs.existsSync(file)) return {};
   const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
-  return ((raw.column_widths ?? {}) as Record<string, number>) ?? {};
+  return (raw.column_widths ?? {}) as Record<string, number>;
 }
 
 /// 等落盘值与期望一致（写文件是异步的）
