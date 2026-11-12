@@ -10,6 +10,7 @@ import path from "node:path";
 import { execSync, spawn, type ChildProcess } from "node:child_process";
 import { chromium, expect, test as base, type Browser, type Page } from "@playwright/test";
 import { e2eLog, setWorkerTag, testLog } from "./e2e-logger";
+import { appExePath } from "./target-dir";
 
 /// 项目根（e2e/ 的上一级）
 const ROOT = path.join(import.meta.dirname, "..");
@@ -27,11 +28,6 @@ export interface AppHandle {
 }
 
 /// 调试二进制路径（`tauri build --debug --no-bundle` 产物，globalSetup 已构建）。
-/// 共享 target 目录由 CARGO_TARGET_DIR 指定，不得硬编码。
-function exePath(): string {
-  const targetDir = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, "target");
-  return path.join(targetDir, "debug", "cdown.exe");
-}
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -94,7 +90,7 @@ export async function launchApp(seq = 0): Promise<AppHandle> {
     WEBVIEW2_USER_DATA_FOLDER: path.join(ROOT, "temp", "wv2-e2e"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
   };
-  const child = spawn(exePath(), [], { cwd: ROOT, env, stdio: "ignore" });
+  const child = spawn(appExePath(), [], { cwd: ROOT, env, stdio: "ignore" });
   child.on("error", (e) => e2eLog.error(`[app] spawn 失败：${e.message}`));
   child.on("exit", (code) => e2eLog.info("[app] 进程退出", { code }));
   const browser = await connectAppCdp(cdpPort, child, 10_000);
@@ -157,7 +153,7 @@ export async function restartApp(app: AppHandle): Promise<void> {
   await closeApp(app);
   // 端口 TIME_WAIT 与句柄释放留一点时间，Windows 上 taskkill 后句柄释放不是即时的
   await new Promise((r) => setTimeout(r, 1_500));
-  const child = spawn(exePath(), [], { cwd: ROOT, env: app.env, stdio: "ignore" });
+  const child = spawn(appExePath(), [], { cwd: ROOT, env: app.env, stdio: "ignore" });
   child.on("exit", (code) => e2eLog.info("[restart] 进程退出", { code }));
   app.child = child;
   app.browser = await connectAppCdp(app.cdpPort, child, 12_000);

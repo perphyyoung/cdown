@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { e2eLog } from "./e2e-logger";
+import { e2eTargetDir } from "./target-dir";
 
 /// 实例目录名固定为 `temp/e2e-<序号>`，序号每轮从 0 重新计数；
 /// 上一轮若没删掉（进程句柄未释放），本轮会复用旧数据目录而拿到脏状态。
@@ -30,10 +31,21 @@ function sweepLeakedDirs(): void {
 
 export default function globalSetup(): void {
   sweepLeakedDirs();
-  e2eLog.info("[global-setup] 构建调试二进制（tauri build --debug --no-bundle）");
+  const targetDir = e2eTargetDir();
+  const started = Date.now();
+  e2eLog.info(`[global-setup] 构建 e2e 二进制（target=${targetDir}）`);
   execSync("pnpm tauri build --debug --no-bundle", {
     cwd: join(import.meta.dirname, ".."),
-    stdio: "ignore",
+    // 不吞输出：cargo/前端构建进度实时可见，避免看起来卡住
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      CARGO_TARGET_DIR: targetDir,
+      // auto：stderr 是 TTY 才显示进度，宽度自动探测；CI/重定向时自动隐藏
+      CARGO_TERM_PROGRESS_WHEN: "auto",
+    },
   });
-  e2eLog.info("[global-setup] 构建完成");
+  e2eLog.info(
+    `[global-setup] e2e 二进制构建完成，用时 ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }

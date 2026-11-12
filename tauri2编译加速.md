@@ -53,6 +53,66 @@
   - 回归：cdown 链接 `--extern cdown_lib=.../libcdown_lib.rlib`；`cdown.exe` 只含 `com.cdown.perphyyoung`，`dnote.exe` 只含 `com.dnote.perphyyoung`
   - 未改：无（paim 已同步为 `paim_lib`）；新增 tauri 项目若用默认 `app_lib`，必须改名
 
+- [x] P7 e2e 独立 target（方案 A，cdown）
+  - `e2e/target-dir.ts`：`CARGO_TARGET_DIR\e2e`，三项目共用；回退 `<项目>/target/e2e`
+  - `global-setup.ts`：注入 target + `stdio: inherit` 显示编译进度
+  - 验收：首次全编 119.8s / 4.60 GB；二次增量 9.16s；随后 `cargo build` 0 crate；单条 e2e 7/7 通过
+
+## e2e 构建方案（避免重复编译）
+
+- 当前 e2e：`global-setup.ts` 跑 `pnpm tauri build --debug --no-bundle`，产物是 debug profile + `tauri/custom-protocol` + 内嵌 `dist`，页面地址 `http://tauri.localhost`。
+- `check` / `dev` 的 `cargo build`：debug profile + 无 custom-protocol + `--cfg dev` + `devUrl`（`http://localhost:1420`），不内嵌前端。
+- 两者 feature 集不同，cargo 视为不同编译单元；共用 `D:\cargo-shared-target` 时会互相顶掉指纹，e2e 后下一次 check/dev 需要重编 tauri 栈。
+
+### 方案 A：e2e 独立 target（已实施：cdown）
+
+- e2e 的 `tauri build --debug --no-bundle` 注入独立 `CARGO_TARGET_DIR` = `D:\cargo-shared-target\e2e`（共享 target 的 `e2e` 子目录，不区分项目）；e2e `exePath` 读同一变量。
+- 实现：`e2e/target-dir.ts` 统一计算路径与 exe；`global-setup.ts` 注入 `CARGO_TARGET_DIR`；`e2e-helpers.ts` 用 `appExePath()`。
+- 实测（2026-11-12）：首次全编 119.8s，占用 4.60 GB / 3752 个文件；第二次 cdown 本体增量 9.16s；随后 `cargo build` 5.38s、0 个 crate 编译，dev 缓存未被顶掉。
+- 编译进度：`global-setup` 的 `stdio` 改为 `inherit`，并设 `CARGO_TERM_PROGRESS_WHEN`，cargo 的 `Compiling ...` 实时可见，不再像卡住。
+- 复用边界：Cargo 不跨 target 复用任何产物；即使是不受 `custom-protocol` 特性影响的依赖，也会在新 target 里再编译一份并再占一份磁盘。真正只能靠 sccache 之类的编译缓存做局部命中。
+- 为什么不能在同一 target 里"部分共用"：feature 变体会生成不同的 hashed 单元，但本项目 lib 是 staticlib/cdylib/rlib 多 crate-type，`libcdown_lib.rlib` 与 `cdown.exe` 都是无哈希路径，两套变体会互相覆盖；再叠加 build script 的 env 指纹，最终表现为来回重编。
+- 代价：多一份依赖产物（本次实测 4.60 GB）；三个项目共用该 e2e target（lib 名已唯一）；e2e 之间仍禁止并发。
+- 保真度：不变，继续验证内嵌前端与生产 CSP。
+- 运行前提：先退出正在运行的 cdown。单实例插件在新进程启动时会直接让它 `exit code 0`（实测日志 `[app] 进程退出 {"code":0}`），e2e 会误报"应用进程提前退出"。
+
+### 方案 B：复用 check/dev 二进制 + Vite server
+
+- e2e 用 `vite preview` 在 1420 提供 `dist`，spawn `cargo build` 产出的 exe；CDP 连接方式不变。
+- 优点：0 额外 Rust 编译，完全复用 `check` / `dev` 的缓存；这是三者中唯一做到"全量复用"的方案。
+- 端口：dev 二进制的 `devUrl` 在编译期从 `tauri.conf.json` 写入（`http://localhost:1420`），不是运行时可改。换新端口需要带配置覆盖重新构建（`TAURI_CONFIG` 等），会触发构建脚本/指纹变化，抵消复用收益；建议直接用 1420 并检测占用，或在 1420 挂一个到新端口的转发。
+- 不覆盖的验证（`custom-protocol` 内嵌前端差异）：
+  - custom protocol（`http://tauri.localhost`）下的资源路径、`convertFileSrc` / asset 协议、字体与图片加载；paim 的 asset 协议风险最高，cdown 基本不用。
+  - 生产 `csp` 与 dev `devCsp` 的差异：dev 允许 inline script、ws、localhost，CSP 违规只会在生产形态暴露。
+  - 无 dev server 的启动形态：内嵌 `dist` 的完整性、哈希文件名、相对路径、离线启动。
+  - origin 差异：`http://tauri.localhost` 与 `http://localhost:1420` 的 localStorage / IndexedDB 分域、路由 base、`location` 判断；cdown 的界面偏好存在 localStorage，B 只验证 dev origin。
+  - `--cfg dev` / 开发模式分支：devtools、dev 错误页、按 `is_dev` 分支的逻辑。
+- B 仍覆盖：Rust 命令与 IPC、数据落盘、窗口行为、UI 交互、生产 `dist` 的压缩与 Tailwind 裁剪。
+- 建议：cdown 可以 B 为主，保留 2~3 条内嵌二进制 smoke 覆盖协议/CSP/启动；paim 因 asset 协议不建议全量迁移。
+
+### 方案 C：维持现状
+
+- e2e 与 check/dev 共用同一 target，每次 e2e 后下一次 check/dev 重编 tauri 栈（此前实测同类指纹翻转约 40s 级）。
+- 仅适合 e2e 很少运行的情况。
+
+### 方案 D：纯前端 Playwright + mock IPC
+
+- 只跑 Vite dev server，前端用 mock `invoke`，零 Rust 编译。
+- 优点：最快；覆盖 UI 渲染与交互。
+- 缺点：不覆盖 Rust 后端、窗口、真实 IPC 与打包形态。
+
+## Playwright 接入 Tauri 2 的方式（官方 / 社区）
+
+1. WebView2 CDP（当前做法）：Playwright 官方 WebView2 文档给出的方式，设置 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>` 后 `chromium.connectOverCDP()`。仅 Windows 的 WebView2（Chromium）可用；Linux WebKitGTK / macOS WKWebView 不支持 CDP。
+   - 底层二进制可以是内嵌前端的 `tauri build --debug`（现状），也可以是 `cargo build` 的 dev 二进制 + Vite server（方案 B）。
+2. Browser mode + mock IPC：Playwright 直接跑 Vite 页面，注入 mock 拦截 `invoke`（Tauri 官方 `@tauri-apps/api/mocks` 的 `mockIPC`；WebdriverIO `@wdio/tauri-service` 的 browser mode、`tauri-plugin-playwright` 的 browser 模式）。
+   - 零 Rust 编译；只覆盖前端渲染与交互，不覆盖 Rust 后端、窗口、真实 IPC。
+3. 官方 WebDriver 路线（不是 Playwright）：Tauri 官方推荐 WebdriverIO + `@wdio/tauri-service`（内置 WebDriver server，Windows / Linux / macOS），或 Selenium + `tauri-driver`（Windows / Linux）。Playwright 不支持 W3C WebDriver，无法直接复用。
+4. 社区 `tauri-plugin-playwright` / `@srsholmes/tauri-playwright`：提供 browser / tauri（socket 桥接真实 webview，全平台）/ cdp（Windows）三种模式。需要在应用里加 Rust 插件，增加一次编译，但能让 Playwright API 覆盖非 Windows 的 webview。
+5. 推荐组合：大量 UI spec 走 browser mode（零 Rust 编译）；少量真实链路 smoke 走 CDP，并按方案 A 使用 e2e 独立 target；有跨平台需求再评估 `tauri-plugin-playwright` 或官方 WebdriverIO。
+
+编译友好度（从高到低）：browser mode（0 Rust）> dev 二进制 + Vite（复用 check/dev）> 独立 target 的嵌入二进制（一次性成本）> 现状（每次 e2e 与 check/dev 互相翻转指纹）。WebDriver / Rust 插件方案不优于现状，因为仍需构建应用二进制并额外编译插件。
+
 ## 验证命令
 
 ```powershell
@@ -92,3 +152,4 @@ cargo build --manifest-path src-tauri/Cargo.toml --no-default-features --bins
 - 2026-11-11：dnote 改动后回归 cdown：`cargo clean -p cdown` 后 `pnpm check` 通过（重建 23.00s），两项目串行构建互不影响。
 - 2026-11-11：定位并修复跨项目交叉污染。cdown / dnote 的 `[lib] name` 从 `app_lib` 改为 `cdown_lib` / `dnote_lib`，`main.rs` 同步；两项目 `pnpm check` 均通过（dnote 100 前端 + 23 Rust 测试）。回归：`cdown.exe` 只含 cdown identifier，`dnote.exe` 只含 dnote identifier；bin 链接路径分别为 `libcdown_lib.rlib` / `libdnote_lib.rlib`。
 - 2026-11-11：同步到 paim：`[lib] name` 改为 `paim_lib`，`main.rs` 同步；`removeUnusedCommands` 移入 `tauri.release.conf.json`，release 脚本加 `--config`；`pnpm check` 通过（151 前端 + 170 Rust 测试）。
+- 2026-11-12：cdown e2e 独立 target 落地。`D:\cargo-shared-target\e2e` 首次全编 119.8s、4.60 GB；第二次 9.16s；`cargo build` 5.38s / 0 crate；`pnpm e2e e2e/01-background-color-and-opacity.spec.ts` 7/7 通过。构建输出改为实时继承，`Compiling ...` 进度可见。
