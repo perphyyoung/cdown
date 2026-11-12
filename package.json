@@ -20,7 +20,7 @@
     "test:ui": "vitest run",
     "test:rs": "cargo test --manifest-path src-tauri/Cargo.toml",
     "e2e": "playwright test --config e2e/playwright.config.ts",
-    "check": "pnpm format && pnpm build:rs && pnpm gen:bindings && pnpm typecheck && pnpm build"
+    "check": "pnpm format && pnpm build:rs && pnpm gen:bindings && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.4",

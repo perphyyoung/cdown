@@ -7,13 +7,13 @@ UI/交互硬约定见 `design.md`；日志的文件位置、级别开关与打�
 
 ## 项目规则
 
-- 修改代码后，**先**执行 `pnpm check` 验证（format → build:rs → gen:bindings → typecheck → build），通过后再按需跑 `pnpm test`（全部单元测试，含前后端）/ `sentrux check .` / `pnpm e2e`；验证通过才输出**代码块形式的**简要的一句话 git commit 信息（用 ` ```text ` 代码块单独包一行），方便复制。不要跳过 `pnpm check` 直接跑其它命令
+- 修改代码后，**先**执行 `pnpm check` 验证（format → build:rs → gen:bindings → typecheck → test → build），通过后再按需跑 `sentrux check .` / `pnpm e2e`；验证通过才输出**代码块形式的**简要的一句话 git commit 信息（用 ` ```text ` 代码块单独包一行），方便复制。不要跳过 `pnpm check` 直接跑其它命令
 
 ## 命令约定
 
 - 命令一律 **PowerShell 7** 写，串联用 `&&` / `||`。
 - 命令输出需要截断时**一律 `tail -100`**，不得用其它行数。
-- 质量门唯一入口：`pnpm check` = format → build:rs → gen:bindings → typecheck → build。
+- 质量门唯一入口：`pnpm check` = format → build:rs → gen:bindings → typecheck → test → build。
 - 测试：`pnpm test:ui`（vitest，纯逻辑）+ `pnpm test:rs`（cargo test）。
 - e2e **默认只跑相关 spec**，非必要不全量跑：改代码后先复跑**失败的那条** spec，再跑受影响的相关 spec，
   `pnpm e2e e2e/<具体文件>`；
