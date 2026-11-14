@@ -76,7 +76,7 @@
 - 保真度：不变，继续验证内嵌前端与生产 CSP。
 - 运行前提：先退出正在运行的 cdown。单实例插件在新进程启动时会直接让它 `exit code 0`（实测日志 `[app] 进程退出 {"code":0}`），e2e 会误报"应用进程提前退出"。
 
-### 方案 A+：保留 dist mtime，消除每轮「前端重写 → 应用 crate 重编」（dnote 已实施）
+### 方案 A+：保留 dist mtime，消除每轮「前端重写 → 应用 crate 重编」（dnote / cdown / paim 已实施）
 
 - 问题：`tauri build` 每次都跑 `beforeBuildCommand`（`pnpm typecheck && pnpm build`）；Vite 即使产物内容不变也会清空并重写 `dist`（官方 `build.emptyOutDir` 默认 `true`），所有产物 mtime 都变。`tauri/custom-protocol` 把 `dist` 编进二进制，Cargo 因此每轮都重编应用 crate。dnote 实测每轮稳定重编 13~15s。
 - 做法：用 `scripts/build-stable-mtime.mjs` 包住 `vite build`：
@@ -84,7 +84,7 @@
   2. 执行 `pnpm exec vite build`；
   3. 构建后逐文件比对：内容相同的还原 atime / mtime；内容变化或新增的保留新时间；
   4. 目录 mtime 最后还原（写文件会刷新父目录）。
-- 接入步骤（cdown / paim 照此复制）：
+- 接入步骤（三项目统一）：
   1. 复制 `scripts/build-stable-mtime.mjs`；
   2. `package.json` 的 `"build"` 改为 `"node scripts/build-stable-mtime.mjs"`；
   3. 脚本内部必须用 `pnpm exec vite build`，不能再调 `pnpm build`，否则递归；
@@ -178,3 +178,4 @@ cargo build --manifest-path src-tauri/Cargo.toml --no-default-features --bins
 - 2026-11-11：定位并修复跨项目交叉污染。cdown / dnote 的 `[lib] name` 从 `app_lib` 改为 `cdown_lib` / `dnote_lib`，`main.rs` 同步；两项目 `pnpm check` 均通过（dnote 100 前端 + 23 Rust 测试）。回归：`cdown.exe` 只含 cdown identifier，`dnote.exe` 只含 dnote identifier；bin 链接路径分别为 `libcdown_lib.rlib` / `libdnote_lib.rlib`。
 - 2026-11-11：同步到 paim：`[lib] name` 改为 `paim_lib`，`main.rs` 同步；`removeUnusedCommands` 移入 `tauri.release.conf.json`，release 脚本加 `--config`；`pnpm check` 通过（151 前端 + 170 Rust 测试）。
 - 2026-11-12：cdown e2e 独立 target 落地。`D:\cargo-shared-target\e2e` 首次全编 119.8s、4.60 GB；第二次 9.16s；`cargo build` 5.38s / 0 crate；`pnpm e2e e2e/01-background-color-and-opacity.spec.ts` 7/7 通过。构建输出改为实时继承，`Compiling ...` 进度可见。
+- 2026-11-14：mtime 稳定脚本同步到 cdown / paim。三项目 `pnpm build` 统一走 `scripts/build-stable-mtime.mjs`；`check` / `release` / `e2e` 共用，`dev` 不写 `dist`、不受影响。
