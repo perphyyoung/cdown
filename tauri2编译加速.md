@@ -76,6 +76,31 @@
 - 保真度：不变，继续验证内嵌前端与生产 CSP。
 - 运行前提：先退出正在运行的 cdown。单实例插件在新进程启动时会直接让它 `exit code 0`（实测日志 `[app] 进程退出 {"code":0}`），e2e 会误报"应用进程提前退出"。
 
+### 方案 A+：保留 dist mtime，消除每轮「前端重写 → 应用 crate 重编」（dnote 已实施）
+
+- 问题：`tauri build` 每次都跑 `beforeBuildCommand`（`pnpm typecheck && pnpm build`）；Vite 即使产物内容不变也会清空并重写 `dist`（官方 `build.emptyOutDir` 默认 `true`），所有产物 mtime 都变。`tauri/custom-protocol` 把 `dist` 编进二进制，Cargo 因此每轮都重编应用 crate。dnote 实测每轮稳定重编 13~15s。
+- 做法：用 `scripts/build-stable-mtime.mjs` 包住 `vite build`：
+  1. 构建前记录 `dist` 每个文件的 SHA-256 与 atime / mtime（目录也记录）；
+  2. 执行 `pnpm exec vite build`；
+  3. 构建后逐文件比对：内容相同的还原 atime / mtime；内容变化或新增的保留新时间；
+  4. 目录 mtime 最后还原（写文件会刷新父目录）。
+- 接入步骤（cdown / paim 照此复制）：
+  1. 复制 `scripts/build-stable-mtime.mjs`；
+  2. `package.json` 的 `"build"` 改为 `"node scripts/build-stable-mtime.mjs"`；
+  3. 脚本内部必须用 `pnpm exec vite build`，不能再调 `pnpm build`，否则递归；
+  4. `beforeBuildCommand` 保持 `pnpm typecheck && pnpm build`，不需要 e2e 专用 tauri 配置；
+  5. `check` / `release` / `e2e` 自动共用这一条；`dev` 走 Vite dev server、不写 `dist`，不受影响。
+- 验证（dnote）：
+  - 连续两次 `pnpm build`：第二次 4 个产物 mtime 全部保留；
+  - 临时改 `index.html` 标题：只有 `index.html` 哈希与 mtime 变，CSS / JS 的 mtime 保留；还原标题后同样只动 `index.html`；
+  - e2e 连续两轮：第一轮 31.4s（Cargo 重编 15.2s），第二轮 16.1s（Cargo 0.92s）；`pnpm check` 之后直接跑 e2e 也是 0.93s，不再重编。
+- 注意：
+  - 只改时间戳，不改内容；内容真变时仍会正常重编；
+  - 脚本对 `dist` 做全量哈希，产物很大时会有少量 I/O；
+  - 依赖 `dist` mtime 的外部 watcher 在内容不变时不会触发（内容相同，忽略安全）；
+  - 共享 target 仍禁止并发构建。
+- 脚本位置：`../dnote/scripts/build-stable-mtime.mjs`（相对本文件；同步到 cdown / paim 时整段复制）。
+
 ### 方案 B：复用 check/dev 二进制 + Vite server
 
 - e2e 用 `vite preview` 在 1420 提供 `dist`，spawn `cargo build` 产出的 exe；CDP 连接方式不变。
