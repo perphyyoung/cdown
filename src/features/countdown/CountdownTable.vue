@@ -287,7 +287,7 @@ function confirmRemove() {
             data-col="name"
             :title="row.item.title"
             @contextmenu.prevent="openMenu($event, row.item, 'name')"
-            @dblclick="startEdit(row.item, 'name')"
+            @dblclick="startEdit(row.item, 'name', true)"
           >
             <span class="min-w-0 truncate">{{ row.item.title }}</span>
           </span>
@@ -297,7 +297,7 @@ function confirmRemove() {
             data-col="note"
             :title="row.item.note ?? ''"
             @contextmenu.prevent="openMenu($event, row.item, 'note')"
-            @dblclick="startEdit(row.item, 'note')"
+            @dblclick="startEdit(row.item, 'note', true)"
           >
             <span class="min-w-0 truncate">{{ row.item.note }}</span>
           </span>

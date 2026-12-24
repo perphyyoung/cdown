@@ -60,19 +60,31 @@ test.describe("行内编辑入口", () => {
   test("双击三个可编辑列分别进入编辑并聚焦对应输入框，只读列无反应", async () => {
     await main.getByTitle("添加倒计时").click();
     await main.getByPlaceholder("名称").fill("双击行");
+    await main.getByPlaceholder("备注").fill("备注内容");
     await main.keyboard.press("Enter");
     const row = main.getByRole("row").filter({ hasText: "双击行" });
     await expect(row).toBeVisible();
 
-    // ① 双击空备注格：进入编辑、备注框获得焦点
+    // 输入框当前选区（全选判据）
+    const selection = (input: ReturnType<typeof main.getByPlaceholder>) =>
+      input.evaluate((el) => {
+        const i = el as HTMLInputElement;
+        return [i.selectionStart, i.selectionEnd];
+      });
+
+    // ① 双击备注格：进入编辑、备注框获得焦点且全选
     await row.locator('[data-col="note"]').dblclick();
-    await expect(main.getByPlaceholder("备注"), "双击备注列应进入编辑").toBeFocused();
+    const noteInput = main.getByPlaceholder("备注");
+    await expect(noteInput, "双击备注列应进入编辑").toBeFocused();
+    expect(await selection(noteInput), "双击备注列应全选备注").toEqual([0, 4]);
     await main.keyboard.press("Escape");
     await expect(main.getByPlaceholder("备注")).toHaveCount(0);
 
-    // ② 双击名称格：聚焦名称框
+    // ② 双击名称格：聚焦名称框且全选
     await row.locator('[data-col="name"]').dblclick();
-    await expect(main.getByPlaceholder("名称"), "双击名称列应聚焦名称框").toBeFocused();
+    const titleInput = main.getByPlaceholder("名称");
+    await expect(titleInput, "双击名称列应聚焦名称框").toBeFocused();
+    expect(await selection(titleInput), "双击名称列应全选名称").toEqual([0, 3]);
     await main.keyboard.press("Escape");
 
     // ③ 双击只读的倒计时列：不进入编辑

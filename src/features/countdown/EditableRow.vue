@@ -71,7 +71,7 @@ function onDateClick() {
 }
 
 // 初始焦点按编辑入口分流：新增聚焦名称；编辑既有行聚焦右键点中的列，
-// 点中目标日期列时直接打开日期选择弹窗
+// 点中目标日期列时直接打开日期选择弹窗；双击进入时全选文本
 onMounted(() => {
   const target = editing.value;
   if (!target || target.mode === "add") {
@@ -82,8 +82,10 @@ onMounted(() => {
     if (dateInputRef.value) void openDatePickerFrom(dateInputRef.value);
   } else if (target.field === "note") {
     noteInputRef.value?.focus();
+    if (target.selectAll) noteInputRef.value?.select();
   } else {
     titleInputRef.value?.focus();
+    if (target.selectAll) titleInputRef.value?.select();
   }
 });
 </script>
