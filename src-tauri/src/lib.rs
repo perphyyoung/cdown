@@ -6,7 +6,7 @@ pub mod infra;
 use tauri::Manager;
 
 /// tauri-specta 命令注册表：单一事实源，同时供 invoke_handler 与 TS 绑定导出使用。
-/// 新增命令必须：① `#[specta::specta]` 标注；② 在此注册；③ 重新构建（pnpm dev 或
+/// 新增命令必须：① 在此注册；② 重新构建（pnpm dev 或
 /// pnpm check 链路）自动复写 src/bindings.ts。
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -140,7 +140,7 @@ pub fn run() {
         )
         .invoke_handler(specta_builder.invoke_handler())
         .setup(move |app| {
-            specta_builder.mount_events(app);
+            specta_builder.mount_events(app)?;
 
             // 存储初始化：数据目录分离（dev=<项目根>/cdown-data，release=<app_config_dir>）
             let data_dir = infra::store::data_dir(app.handle());

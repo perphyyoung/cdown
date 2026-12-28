@@ -30,7 +30,7 @@ UI/交互硬约定见 `design.md`；日志的文件位置、级别开关与打�
 
 ## 生成物
 
-- `src/bindings.ts`：tauri-specta 运行期导出（rc.25），不手改、不入格式化。
+- `src/bindings.ts`：tauri-specta 运行期导出（rc.30），不手改、不入格式化。
   Rust 命令签名变更后：`pnpm build:rs && pnpm gen:bindings`，或直接 `pnpm check` / `pnpm dev`。
 - `src-tauri/gen/schemas`：生成物，已在 `src-tauri/.gitignore`。
 

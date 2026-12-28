@@ -257,7 +257,6 @@ macro_rules! log_error {
 
 /// 前端上报日志：经全局级别过滤，被过滤的日志不落盘（前端有本地缓存预判）。
 #[tauri::command]
-#[specta::specta]
 pub fn log_msg(level: String, message: String) {
     let lvl = match level.as_str() {
         "debug" => Level::Debug,
@@ -273,14 +272,12 @@ pub fn log_msg(level: String, message: String) {
 
 /// 查询当前全局最低日志级别（小写字符串，供前端启动时同步缓存）。
 #[tauri::command]
-#[specta::specta]
 pub fn get_log_level() -> String {
     level_str().to_string()
 }
 
 /// 运行时热切全局最低日志级别，并 emit 事件让前端刷新缓存。
 #[tauri::command]
-#[specta::specta]
 pub fn set_log_level(app: tauri::AppHandle, level: String) -> Result<(), String> {
     let lowered = level.to_ascii_lowercase();
     let lvl = level_from_str(&lowered)

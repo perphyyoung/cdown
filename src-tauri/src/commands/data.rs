@@ -85,7 +85,6 @@ fn validate_items(items: &[CountdownItem]) -> Result<(), CommandError> {
 
 /// 导出全部倒计时项（不含设置）。
 #[tauri::command]
-#[specta::specta]
 pub fn export_items(store: State<'_, Store>, path: String) -> Result<(), CommandError> {
     let data = store.read()?;
     let payload = ItemsExport {
@@ -100,7 +99,6 @@ pub fn export_items(store: State<'_, Store>, path: String) -> Result<(), Command
 
 /// 导入倒计时（替换现有全部倒计时项，设置不动）。
 #[tauri::command]
-#[specta::specta]
 pub fn import_items(
     store: State<'_, Store>,
     path: String,
@@ -125,7 +123,6 @@ pub fn import_items(
 
 /// 导出设置（不含倒计时项）。
 #[tauri::command]
-#[specta::specta]
 pub fn export_settings(store: State<'_, Store>, path: String) -> Result<(), CommandError> {
     let data = store.read()?;
     let payload = SettingsExport {
@@ -140,7 +137,6 @@ pub fn export_settings(store: State<'_, Store>, path: String) -> Result<(), Comm
 
 /// 导入设置（替换现有设置，倒计时项不动）。
 #[tauri::command]
-#[specta::specta]
 pub fn import_settings(
     app: AppHandle,
     store: State<'_, Store>,

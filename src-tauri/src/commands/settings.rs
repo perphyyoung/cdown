@@ -147,7 +147,6 @@ fn max_content_height(win: &tauri::WebviewWindow) -> Option<f64> {
 /// 重启长高同源，见 lib.rs 的二次恢复注释），只有显示后的尺寸才准。宽度沿用当前值
 /// （用户可拖），高度 = min(内容高, 可用高)——两个权威各管一轴，不再互相覆盖。
 #[tauri::command]
-#[specta::specta]
 pub fn reveal_settings_window(
     app: AppHandle,
     height: Option<f64>,
@@ -179,7 +178,6 @@ pub fn reveal_settings_window(
 
 /// 隐藏设置窗口（✕ 与 Esc 调用）：窗口常驻复用，不销毁。
 #[tauri::command]
-#[specta::specta]
 pub fn hide_settings_window(app: AppHandle) -> Result<(), CommandError> {
     if let Some(win) = app.get_webview_window(SETTINGS_WINDOW_LABEL) {
         win.hide()
@@ -192,7 +190,6 @@ pub fn hide_settings_window(app: AppHandle) -> Result<(), CommandError> {
 /// 必须是 async 命令：WebviewWindowBuilder::build() 在 Windows 上于同步命令中
 /// 会死锁（官方文档明确警告，命令/事件处理器里要改用 async 或独立线程）。
 #[tauri::command]
-#[specta::specta]
 pub async fn open_settings(
     app: AppHandle,
     anchor_x: Option<f64>,
@@ -202,13 +199,11 @@ pub async fn open_settings(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_settings(store: State<'_, Store>) -> Result<Settings, CommandError> {
     Ok(store.read()?.settings)
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn set_settings(
     app: AppHandle,
     store: State<'_, Store>,
@@ -220,7 +215,6 @@ pub fn set_settings(
 /// 还原所有配置为默认值（分级/置顶/热键/背景/字体），倒计时数据与表格列宽不动。
 /// 必须与 set_settings 走同一条持久化路径，默认热键才会立即重新注册生效。
 #[tauri::command]
-#[specta::specta]
 pub fn reset_settings(app: AppHandle, store: State<'_, Store>) -> Result<Settings, CommandError> {
     persist_settings(&app, &store, Settings::default())
 }
@@ -254,7 +248,6 @@ fn persist_settings(
 /// 字体中文名映射（数据目录 `font-family-map.toml`，缺失时写入默认模板）。
 /// 仅用于设置页下拉的显示文案，失败回落内置默认映射、不报错。
 #[tauri::command]
-#[specta::specta]
 pub fn get_font_family_map(app: AppHandle) -> BTreeMap<String, String> {
     font_map::load_or_create(&data_dir(&app))
 }

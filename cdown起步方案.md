@@ -14,7 +14,7 @@
 | 前端 | Vue 3 + TS + Vite 6 + Tailwind 3 | 与指南/paim 一致；表格样式用 Tailwind 最快 |
 | 路由 | 不引入 | 单视图应用 |
 | 状态 | 组件内 composable | 数据量小，无需 pinia |
-| 后端 | Tauri 2 + tauri-specta rc.25 三件套 | 命令签名单一事实源，指南定为必选 |
+| 后端 | Tauri 2 + tauri-specta rc.30 三件套 | 命令签名单一事实源，指南定为必选 |
 | 存储 | JSON 文件（`cdown.json`） | 数据量小，不引 rusqlite |
 | 测试 | vitest + cargo test | 倒计时/变红纯函数是单测重点 |
 | e2e | 二期再定 | 一期先跑通 `pnpm check` |

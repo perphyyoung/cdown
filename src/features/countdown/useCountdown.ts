@@ -202,7 +202,7 @@ function startAdd() {
 }
 
 function startEdit(item: CountdownItem, field: EditField = "name", selectAll = false) {
-  draft.value = { title: item.title, targetDate: item.target_date, note: item.note };
+  draft.value = { title: item.title, targetDate: item.target_date, note: item.note ?? null };
   editing.value = { mode: "edit", id: item.id, field, selectAll };
 }
 

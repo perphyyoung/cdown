@@ -79,7 +79,6 @@ pub async fn open_date_picker_inner(
 /// 打开日期选择弹窗（前端点击日期框调用）。必须是 async 命令
 /// （WebviewWindowBuilder::build 在同步命令里于 Windows 上死锁，官方文档警告）。
 #[tauri::command]
-#[specta::specta]
 pub async fn open_date_picker(
     app: AppHandle,
     x: f64,
@@ -91,14 +90,12 @@ pub async fn open_date_picker(
 
 /// 弹窗挂载时读取初始选中值（ISO 字符串，无则返回 None）。
 #[tauri::command]
-#[specta::specta]
 pub fn get_date_picker_payload(payload: State<'_, DatePickerPayload>) -> Option<String> {
     payload.0.lock().unwrap().clone()
 }
 
 /// 选中日期后由弹窗调用：隐藏自身（窗口保留供复用）。
 #[tauri::command]
-#[specta::specta]
 pub async fn close_date_picker(app: AppHandle) -> Result<(), CommandError> {
     if let Some(w) = app.get_webview_window(DATE_PICKER_LABEL) {
         let _ = w.hide();

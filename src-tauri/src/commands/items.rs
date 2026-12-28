@@ -30,13 +30,11 @@ fn validate_title_and_date(title: &str, target_date: &str) -> Result<(), Command
 
 /// 列出全部倒计时项（存储顺序返回，排序展示由前端负责）。
 #[tauri::command]
-#[specta::specta]
 pub fn list_items(store: State<'_, Store>) -> Result<Vec<CountdownItem>, CommandError> {
     Ok(store.read()?.items)
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn add_item(
     store: State<'_, Store>,
     title: String,
@@ -59,7 +57,6 @@ pub fn add_item(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn update_item(
     store: State<'_, Store>,
     id: String,
@@ -83,7 +80,6 @@ pub fn update_item(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn delete_item(store: State<'_, Store>, id: String) -> Result<(), CommandError> {
     store.mutate(|d: &mut StoreData| -> Result<(), CommandError> {
         let before = d.items.len();
